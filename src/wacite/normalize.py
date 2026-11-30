@@ -28,6 +28,9 @@ _REPORTER_CANON: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\bwn\.?\s*app\.?\s*2d\b"), "wn. app. 2d"),
     (re.compile(r"\bwash(?:ington)?\.?\s*app\.?\b"), "wn. app."),
     (re.compile(r"\bwn\.?\s*app\.?\b"), "wn. app."),
+    # Washington Reports, third series (from 2023), added 2026-11-29.
+    (re.compile(r"\bwash(?:ington)?\.?\s*3d\b"), "wn.3d"),
+    (re.compile(r"\bwn\.?\s*3d\b"), "wn.3d"),
     (re.compile(r"\bwash(?:ington)?\.?\s*2d\b"), "wn.2d"),
     (re.compile(r"\bwn\.?\s*2d\b"), "wn.2d"),
     (re.compile(r"\bp\.?\s*3d\b"), "p.3d"),

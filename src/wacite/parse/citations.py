@@ -22,7 +22,9 @@ from wacite.models import ParsedCitation
 REPORTER = (
     r"Wn\.?\s*App\.?\s*2d|Wash\.?\s*App\.?\s*2d"
     r"|Wn\.?\s*App\.?|Wash\.?\s*App\.?"
-    r"|Wn\.?\s*2d|Wash\.?\s*2d|Wn\.?|Wash\.?"
+    # Wn.3d (from 2023) added 2026-11-29: "3 Wn.3d 718" was dropped and
+    # "2 Wash. 3d 100" read as "2 Wash. 3".
+    r"|Wn\.?\s*3d|Wash\.?\s*3d|Wn\.?\s*2d|Wash\.?\s*2d|Wn\.?|Wash\.?"
     r"|P\.?\s*3d|P\.?\s*2d"
     r"|F\.?\s*Supp\.?\s*3d|F\.?\s*Supp\.?\s*2d|F\.?\s*Supp\.?"
     r"|F\.?\s*4th|F\.?\s*3d|F\.?\s*2d"

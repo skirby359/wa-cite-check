@@ -71,3 +71,16 @@ def test_shortform_reporter_at_resolves():
     full = parse_citations(text)
     short = expand_shortforms(text, full)
     assert any(s.lookup_key == "199 Wn.2d 1" and s.pincite == "9" for s in short)
+
+
+def test_washington_reports_third_series():
+    # Added 2026-11-29: "3 Wn.3d 718" was dropped and "2 Wash. 3d 100" read as "2 Wash. 3".
+    cits = [c for c in parse_citations(
+        "See State v. Doe, 3 Wn.3d 718, 722, 540 P.3d 1 (2024); In re Roe, 2 Wash. 3d 100 (2023).")
+        if c.kind == "case"]
+    keys = {(c.volume, c.reporter, c.page) for c in cits}
+    assert ("3", "Wn.3d", "718") in keys
+    assert ("2", "Wash. 3d", "100") in keys
+    assert not any(c.reporter.strip() in ("Wn.", "Wash.") for c in cits)
+    assert normalize_cite("3 Wash. 3d 718") == normalize_cite("3 Wn.3d 718") == normalize_cite("3 Wn. 3d 718")
+    assert normalize_cite("3 Wn.3d 718") != normalize_cite("3 Wn.2d 718")
