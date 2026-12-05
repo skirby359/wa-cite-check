@@ -56,6 +56,67 @@ def test_reporter_normalization_folds_wash_and_wn():
     assert normalize_cite("199 Wn. App. 2d 5") == normalize_cite("199 Wash. App. 2d 5")
 
 
+def test_court_of_appeals_and_supp_forms_normalize_alike():
+    # 2026-12-05: "app\.?\b" left the period behind, so a brief's "42 Wn. App. 195" became
+    # "42 wn. app.. 195" and the stored "42 Wash. App. 195" "42 wn. app... 195": no match.
+    want = "42 wn. app. 195"
+    for form in ("42 Wn. App. 195", "42 Wash. App. 195", "42 Wn.App. 195", "42 Wn App 195",
+                 "42 Washington App. 195"):
+        assert normalize_cite(form) == want, form
+    assert normalize_cite(want) == want
+    assert normalize_cite("5 Wn. App. 2d 9") == normalize_cite("5 Wash. App. 2d 9") == "5 wn. app. 2d 9"
+    for form in ("100 F. Supp. 5", "100 F.Supp. 5", "100 F Supp 5"):
+        assert normalize_cite(form) == "100 f. supp. 5", form
+    assert normalize_cite("100 F. Supp. 2d 5") == normalize_cite("100 F.Supp.2d 5") == "100 f. supp. 2d 5"
+    assert normalize_cite("100 F. Supp. 3d 5") == "100 f. supp. 3d 5"
+
+
+def test_id_after_a_reporter_short_form_follows_the_short_form():
+    # 2026-12-05: "Id. at 594-95" after "118 Wn.2d at 594" (case A) was tied to case B,
+    # the last full cite before it.
+    text = ("Able v. Baker, 118 Wn.2d 580 (1992). Cole v. Dunn, 42 Wn. App. 195 (1985). "
+            "As the court said, 118 Wn.2d at 594. Id. at 594–95.")
+    full = parse_citations(text)
+    short = expand_shortforms(text, full)
+    ids = [s for s in short if s.raw.startswith("Id.")]
+    assert len(ids) == 1
+    assert ids[0].lookup_key == "118 Wn.2d 580"
+    assert ids[0].pincite == "594–95"
+
+
+def test_reporter_short_form_goes_to_the_case_holding_the_page():
+    # Two cited cases in one volume: page 594 is in the case starting at 585, not the
+    # later-cited one starting at 577 (2026-12-05).
+    text = ("Able v. Baker, 118 Wn.2d 585 (1992). Cole v. Dunn, 118 Wn.2d 577 (1992). "
+            "See 118 Wn.2d at 594. But see 118 Wn.2d at 580. And 118 Wn.2d at 500.")
+    full = parse_citations(text)
+    got = [(s.pincite, s.lookup_key) for s in expand_shortforms(text, full)]
+    assert got == [("594", "118 Wn.2d 585"), ("580", "118 Wn.2d 577"), ("500", "118 Wn.2d 577")]
+
+
+def test_paragraph_pin_is_not_a_page():
+    c = [c for c in parse_citations("Cole v. Dunn, 139 Wn. App. 348, ¶ 20, 161 P.3d 1 (2007).")
+         if c.kind == "case"][0]
+    assert c.pincite == "¶ 20" and c.parallel == ["161 P.3d 1"]
+    c = [c for c in parse_citations("Cole v. Dunn, 139 Wn. App. 348, ¶¶ 12–15 (2007).")
+         if c.kind == "case"][0]
+    assert c.pincite == "¶¶ 12–15"
+
+
+def test_id_follows_an_earlier_id_and_a_name_short_form():
+    text = ("Able v. Baker, 118 Wn.2d 580 (1992). Cole v. Dunn, 42 Wn. App. 195 (1985). "
+            "Able v. Baker at 590. Id. at 591. Id. at 592.")
+    full = parse_citations(text)
+    ids = [s for s in expand_shortforms(text, full) if s.raw.startswith("Id.")]
+    assert [(s.lookup_key, s.pincite) for s in ids] == [("118 Wn.2d 580", "591"), ("118 Wn.2d 580", "592")]
+
+
+def test_id_after_a_statute_names_no_case():
+    text = "Able v. Baker, 118 Wn.2d 580 (1992). The statute, RCW 46.71.041, governs. Id."
+    full = parse_citations(text)
+    assert not [s for s in expand_shortforms(text, full) if s.raw.startswith("Id.")]
+
+
 def test_shortform_id_resolves_to_antecedent():
     text = "State v. Smith, 199 Wn.2d 1 (2022). Id. at 7."
     full = parse_citations(text)

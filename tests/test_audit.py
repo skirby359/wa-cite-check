@@ -22,6 +22,25 @@ def test_valid_cite_has_no_findings(index):
     assert report.findings == []
 
 
+def test_court_of_appeals_cite_resolves_against_the_stored_wash_app_form(tmp_path):
+    # 2026-12-05: CourtListener stores "Wash. App."; a brief's "Wn. App." never matched it.
+    from wacite.index.build import write_index
+    from wacite.index.store import CiteIndex
+
+    row = {"authority_id": "a-cole", "authority_type": "case",
+           "canonical_cite": "Cole v. Dunn (Washington Court of Appeals 1985)",
+           "canonical_cite_normalized": "cole v. dunn (washington court of appeals 1985)",
+           "display_title": "Cole v. Dunn", "year": 1985, "court_name": "Washington Court of Appeals",
+           "court_level": 2, "authority_status": "current",
+           "parallel_cites": ["42 Wash. App. 195", "710 P.2d 9"]}
+    path = tmp_path / "cite_index.sqlite"
+    write_index(path, [row])
+    with CiteIndex(path) as index:
+        report = _audit("Cole v. Dunn, 42 Wn. App. 195, 710 P.2d 9 (1985).", index)
+    assert report.citations_resolved == 1
+    assert report.findings == []
+
+
 def test_valid_statute_resolves(index):
     report = _audit("Under RCW 9A.52.070(1)(a), the defendant...", index)
     assert report.citations_resolved == 1
@@ -104,6 +123,14 @@ def test_pin_outside_the_marked_pages_is_a_warning(index):
     out = [f for f in report.findings if f.finding_type is FindingType.PIN_OUT_OF_RANGE]
     assert len(out) == 2 and "1-30" in out[0].message
     assert report.error_count == 0 and report.warning_count == 2
+
+
+def test_paragraph_pin_is_not_verified_not_out_of_range(index):
+    # Smith's Wn.2d pages are 1-30; "¶ 45" is a paragraph, not page 45 (2026-12-05).
+    report = _audit("State v. Smith, 199 Wn.2d 1, ¶ 45 (2022).", index)
+    assert [f.finding_type for f in report.findings] == [FindingType.PIN_NOT_VERIFIED]
+    assert "paragraph pin" in report.findings[0].message
+    assert report.error_count == 0 and report.warning_count == 0
 
 
 def test_pin_in_an_unmarked_parallel_reporter_is_not_verified(index):

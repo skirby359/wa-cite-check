@@ -67,7 +67,9 @@ CASE_FULL = re.compile(
 )
 
 _PARALLEL_RE = re.compile(rf"\d+\s+(?:{REPORTER})\s+\d+")
-_PIN_RE = re.compile(r"\d+(?:\s*[-–]\s*\d+)?")
+# A paragraph pin ("¶ 20", "¶¶ 12-15": Washington's public-domain paragraph numbers)
+# keeps its mark, so it is never read as a page (2026-12-05).
+_PIN_RE = re.compile(r"(?:¶+\s*)?\d+(?:\s*[-–]\s*\d+)?")
 
 # Citation signals that can precede a party name ("See State v. Smith").
 _SIGNAL_WORDS = frozenset({

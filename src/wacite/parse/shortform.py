@@ -1,7 +1,7 @@
 """Resolve short-form citations back to their antecedent full cite.
 
 Briefs cite a case in full once, then refer back with short forms:
-  - "Id." / "Id. at 5"            -> the immediately preceding citation
+  - "Id." / "Id. at 5"            -> the immediately preceding citation (full or short)
   - "199 Wn.2d at 5"              -> a prior full cite with the same volume+reporter
   - "Smith, supra" / "Smith at 5" -> a prior full cite whose name matches
 
@@ -26,15 +26,6 @@ REPORTER_SHORT = re.compile(
 NAME_SHORT = re.compile(
     rf"(?P<name>{_NAME})(?:,?\s*supra)?(?:,?\s*at\s+(?P<pin>\d+(?:[-–]\d+)?))"
 )
-
-
-def _antecedent(full_cites: list[ParsedCitation], pos: int) -> ParsedCitation | None:
-    """The full case cite that ends closest before ``pos``."""
-    best = None
-    for c in full_cites:
-        if c.kind == "case" and c.end <= pos and (best is None or c.end > best.end):
-            best = c
-    return best
 
 
 def expand_shortforms(
@@ -71,24 +62,29 @@ def expand_shortforms(
         )
         spans.append((start, end))
 
-    # 1. "199 Wn.2d at 5" — match volume+reporter to a prior full cite.
+    # 1. "199 Wn.2d at 5" — match volume+reporter to a prior full cite. When two cited
+    # cases share the volume, the page decides: a volume's cases run in sequence, so
+    # page P is in the one with the highest first page at or below P (2026-12-05:
+    # "118 Wn.2d at 594" went to 118 Wn.2d 577, the later full cite, not 118 Wn.2d 585).
     for m in REPORTER_SHORT.finditer(text):
         if overlaps(m.start(), m.end()):
             continue
         vol, rep = m.group("vol"), m.group("rep")
-        ante = None
-        for c in full_cites:
-            if (
-                c.kind == "case"
-                and c.end <= m.start()
-                and c.volume == vol
-                and c.reporter
-                and c.reporter.replace(" ", "") == rep.replace(" ", "")
-                and (ante is None or c.end > ante.end)
-            ):
-                ante = c
-        if ante:
-            add(m.start(), m.end(), m.group(0).strip(), ante, m.group("pin"))
+        same = [
+            c for c in full_cites
+            if c.kind == "case" and c.end <= m.start() and c.volume == vol and c.reporter
+            and c.reporter.replace(" ", "") == rep.replace(" ", "")
+        ]
+        if not same:
+            continue
+        pin = int(re.match(r"\d+", m.group("pin")).group(0))
+        holding = [c for c in same if c.page and c.page.isdigit() and int(c.page) <= pin]
+        if holding:
+            top = max(int(c.page) for c in holding)
+            ante = max((c for c in holding if int(c.page) == top), key=lambda c: c.end)
+        else:
+            ante = max(same, key=lambda c: c.end)
+        add(m.start(), m.end(), m.group(0).strip(), ante, m.group("pin"))
 
     # 2. "Name, supra" / "Name at 5" — match normalized name to a prior full cite.
     for m in NAME_SHORT.finditer(text):
@@ -105,12 +101,18 @@ def expand_shortforms(
         if ante:
             add(m.start(), m.end(), m.group(0).strip(), ante, m.group("pin"))
 
-    # 3. "Id." — the immediately preceding case citation.
+    # 3. "Id." — the immediately preceding citation, whatever its form: a short form
+    # ("118 Wn.2d at 594. Id. at 594-95.") or an earlier Id. counts, not only full
+    # cites (2026-12-05: an Id. after a short form was tied to the last full cite,
+    # another case). After a statute or rule, Id. refers to it, so it names no case.
     for m in ID_PATTERN.finditer(text):
         if overlaps(m.start(), m.end()):
             continue
-        ante = _antecedent(full_cites, m.start())
-        if ante:
+        prior = [c for c in (*full_cites, *out) if c.end <= m.start()]
+        if not prior:
+            continue
+        ante = max(prior, key=lambda c: c.end)
+        if ante.kind == "case":
             add(m.start(), m.end(), m.group(0).strip(), ante, m.group("pin"))
 
     out.sort(key=lambda c: c.start)

@@ -26,8 +26,11 @@ _PAREN_TAIL = re.compile(r"\s*\(.*?\)\s*$")
 _REPORTER_CANON: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\bwash(?:ington)?\.?\s*app\.?\s*2d\b"), "wn. app. 2d"),
     (re.compile(r"\bwn\.?\s*app\.?\s*2d\b"), "wn. app. 2d"),
-    (re.compile(r"\bwash(?:ington)?\.?\s*app\.?\b"), "wn. app."),
-    (re.compile(r"\bwn\.?\s*app\.?\b"), "wn. app."),
+    # "app(?:\.|\b)", not "app\.?\b": before a space "\b" fails after the period, so the
+    # regex backed off it and left it behind ("wn. app.." in briefs, "wn. app..." from the
+    # stored "Wash. App."), and no Court of Appeals cite resolved (fixed 2026-12-05).
+    (re.compile(r"\bwash(?:ington)?\.?\s*app(?:\.|\b)"), "wn. app."),
+    (re.compile(r"\bwn\.?\s*app(?:\.|\b)"), "wn. app."),
     # Washington Reports, third series (from 2023), added 2026-11-29.
     (re.compile(r"\bwash(?:ington)?\.?\s*3d\b"), "wn.3d"),
     (re.compile(r"\bwn\.?\s*3d\b"), "wn.3d"),
@@ -37,7 +40,7 @@ _REPORTER_CANON: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\bp\.?\s*2d\b"), "p.2d"),
     (re.compile(r"\bf\.?\s*supp\.?\s*3d\b"), "f. supp. 3d"),
     (re.compile(r"\bf\.?\s*supp\.?\s*2d\b"), "f. supp. 2d"),
-    (re.compile(r"\bf\.?\s*supp\.?\b"), "f. supp."),
+    (re.compile(r"\bf\.?\s*supp(?:\.|\b)"), "f. supp."),
     (re.compile(r"\bf\.?\s*4th\b"), "f.4th"),
     (re.compile(r"\bf\.?\s*3d\b"), "f.3d"),
     (re.compile(r"\bf\.?\s*2d\b"), "f.2d"),

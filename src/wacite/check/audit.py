@@ -212,7 +212,8 @@ def _check_pin(cit: ParsedCitation, auth: AuthorityRecord, index: CiteIndex) -> 
     pins = parse_pin(cit.pincite)
     ranges = index.page_ranges(auth.authority_id)
     if pins is None or not ranges:
-        why = "no page markers stored for this opinion" if not ranges else "pin not understood"
+        why = ("a paragraph pin; only page pins are checked" if cit.pincite.startswith("¶")
+               else "no page markers stored for this opinion" if not ranges else "pin not understood")
         return _finding(cit, FindingType.PIN_NOT_VERIFIED,
                         f"pin cite 'at {cit.pincite}' could not be verified ({why})", auth), False
     want = normalize_cite(cit.lookup_key)
