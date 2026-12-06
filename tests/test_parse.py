@@ -29,6 +29,19 @@ def test_supreme_court_reporter_forms_normalize_alike():
     assert normalize_cite("115 L.Ed.2d 33") == "115 l. ed. 2d 33"
 
 
+def test_name_stops_at_a_statute_code_ending_the_sentence_before():
+    # 2026-12-05: "... chapter 46.71 RCW. State v. Pike, ..." gave the name "RCW. State v. Pike".
+    for lead in ("governed by chapter 46.71 RCW. ", "See 42 U.S.C. ", "Under 40 C.F.R. ", "per WAC. See "):
+        text = lead + "State v. Able, 118 Wn.2d 585, 591 (1992)."
+        c = [c for c in parse_citations(text) if c.kind == "case"][0]
+        assert c.name == "State v. Able", lead
+        assert c.raw.startswith("State v. Able"), lead
+    # A period inside a real name is not a sentence end.
+    c = [c for c in parse_citations("Pacific Ins. Co. v. Baker Corp., 42 Wn. App. 195 (1985).")
+         if c.kind == "case"][0]
+    assert c.name == "Pacific Ins. Co. v. Baker Corp."
+
+
 def test_parallel_cite_not_swallowed_as_pincite():
     cits = parse_citations("State v. Smith, 199 Wn.2d 1, 502 P.3d 1 (2022).")
     c = [c for c in cits if c.kind == "case"][0]

@@ -104,6 +104,22 @@ def _strip_signal(name: str | None) -> str | None:
     return " ".join(tokens) or None
 
 
+# A statute code ending the sentence before a case name ("... chapter 46.71 RCW. State v.
+# Pike, 118 Wn.2d 585"): capitalized, so the party scan ran through it (2026-12-05).
+_SENTENCE_END = re.compile(r"(?:^|\s)(?:RCW|WAC|U\.\s?S\.\s?C|C\.\s?F\.\s?R)\.\s+")
+_NAME_FULL = re.compile(_NAME)
+
+
+def _after_sentence_end(name: str) -> str:
+    """The part of ``name`` after a sentence-ending statute code, when that part is a
+    case name by itself; else ``name``."""
+    for m in reversed(list(_SENTENCE_END.finditer(name))):
+        rest = name[m.end():]
+        if _NAME_FULL.fullmatch(_strip_signal(rest) or ""):
+            return rest
+    return name
+
+
 def _name_before(text: str, cite_start: int) -> tuple[str | None, int]:
     """Find a case name immediately preceding a reporter cite.
 
@@ -117,10 +133,10 @@ def _name_before(text: str, cite_start: int) -> tuple[str | None, int]:
     m = NAME_BEFORE.search(left)
     if not m:
         return None, cite_start
-    name = _strip_signal(m.group(1).strip())
+    name = _strip_signal(_after_sentence_end(m.group(1).strip()))
     if not name:
         return None, cite_start
-    # Recompute start: the (possibly signal-stripped) name's offset in `text`.
+    # Recompute start: the (possibly cut and signal-stripped) name's offset in `text`.
     name_start = window_start + m.start(1) + (len(m.group(1)) - len(m.group(1).lstrip()))
     # Adjust for any signal words we stripped off the front.
     stripped_lead = m.group(1).strip()
